@@ -4,7 +4,7 @@
 
 **Machine Learning-Driven Stock Return Prediction and Portfolio Optimization**
 
-[View the live dashboard](https://vanshikasohal.github.io/Smart-Portfolio-Decision-Support/)
+**[View the live dashboard](https://vanshikasohal.github.io/Smart-Portfolio-Decision-Support/)**
 
 [![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Educational-green.svg)](LICENSE)
