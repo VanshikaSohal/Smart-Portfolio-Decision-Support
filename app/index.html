@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Portfolio Decision Support Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>Smart Portfolio Decision Support</h1>
+      <p class="subtitle">Machine-learning return forecasts and portfolio optimization</p>
+    </header>
+
+    <div class="dashboard-layout">
+      <nav class="nav-tabs" aria-label="Presentation sections">
+        <button class="tab-btn active" data-tab="overview">Overview</button>
+        <button class="tab-btn" data-tab="dataset">Dataset &amp; Split</button>
+        <button class="tab-btn" data-tab="features">Feature Engineering</button>
+        <button class="tab-btn" data-tab="models">Models</button>
+        <button class="tab-btn" data-tab="ensemble">Ensemble</button>
+        <button class="tab-btn" data-tab="optimization">Portfolio Optimization</button>
+        <button class="tab-btn" data-tab="backtest">Backtest &amp; Performance</button>
+        <button class="tab-btn" data-tab="stats">Statistical Tests</button>
+        <button class="tab-btn" data-tab="holdings">Holdings</button>
+        <button class="tab-btn" data-tab="regimes">Market Regimes</button>
+        <button class="tab-btn" data-tab="conclusion">Conclusion</button>
+        <div class="sidebar-footer">Test period: Jul 2023 - Dec 2024 | 25 stocks</div>
+      </nav>
+
+      <main class="tab-content">
+      <section id="overview" class="tab-panel active">
+        <h2>Project question</h2>
+        <p class="section-subtitle">Follow the path from market data to portfolio results.</p>
+        <p class="lead">Can we predict tomorrow's return and turn it into better portfolio weights?</p>
+        <div class="pipeline">
+          <span>Data</span><b>-</b><span>Features</span><b>-</b><span>Models</span><b>-</b><span>Ensemble</span><b>-</b><span>Portfolio</span><b>-</b><span>Backtest</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-card"><div class="metric-label">Stock universe</div><div class="metric-value">25</div><div class="metric-caption">US large-cap stocks</div></div>
+          <div class="metric-card"><div class="metric-label">Data source</div><div class="metric-value">Yahoo</div><div class="metric-caption">Yahoo Finance</div></div>
+          <div class="metric-card"><div class="metric-label">Study period</div><div class="metric-value">2015-2024</div><div class="metric-caption">February 2015 to December 2024</div></div>
+          <div class="metric-card"><div class="metric-label">Main strategy</div><div class="metric-value">SLSQP</div><div class="metric-caption">SLSQP + Ensemble</div></div>
+        </div>
+      </section>
+
+      <section id="dataset" class="tab-panel">
+        <h2>Chronological dataset split</h2>
+        <p class="section-subtitle">A time-ordered split keeps future observations out of training.</p>
+        <div class="table-container">
+          <table class="data-table">
+            <thead><tr><th>Split</th><th>Date range</th><th>Days</th><th>Rows</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Train</strong></td><td>2015-02-02 to 2022-01-04</td><td>1,745</td><td>43,625</td></tr>
+              <tr><td><strong>Validation</strong></td><td>2022-01-06 to 2023-07-03</td><td>373</td><td>9,325</td></tr>
+              <tr><td><strong>Test</strong></td><td>2023-07-06 to 2024-12-30</td><td>375</td><td>9,375</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-card"><div class="metric-label">Split ratio</div><div class="metric-value">70/15/15</div><div class="metric-caption">Train, validation, and test</div></div>
+          <div class="metric-card"><div class="metric-label">Shuffling</div><div class="metric-value">No</div><div class="metric-caption">Dates remain chronological</div></div>
+          <div class="metric-card"><div class="metric-label">Overlap</div><div class="metric-value">No</div><div class="metric-caption">Split boundaries are purged</div></div>
+        </div>
+        <div class="info-box">Rows are retained at 25 stocks × trading days. The purged boundaries prevent split overlap.</div>
+      </section>
+
+      <section id="features" class="tab-panel">
+        <h2>Feature engineering and selection</h2>
+        <p class="section-subtitle">Technical indicators are filtered down to the selected model inputs.</p>
+        <div class="feature-groups">
+          <div><strong>Momentum</strong><span>4</span></div><div><strong>MACD</strong><span>3</span></div>
+          <div><strong>RSI</strong><span>1</span></div><div><strong>Bollinger</strong><span>2</span></div>
+          <div><strong>Volatility</strong><span>2</span></div><div><strong>Volume</strong><span>2</span></div>
+        </div>
+        <div class="sequence"><strong>14</strong> engineered <b>-</b> <strong>13</strong> correlation-filtered <b>-</b> <strong>10</strong> selected</div>
+        <p>Correlation filter removed <strong>MACD_Signal</strong>; XGBoost gain importance determined the 10 selected features.</p>
+        <div id="selected-features" class="tag-list"></div>
+        <div class="image-grid">
+          <div><h3>Feature correlation heatmap</h3><img src="reports/feature_correlation_heatmap.png" alt="Feature correlation heatmap" class="report-image"></div>
+          <div><h3>XGBoost feature importance</h3><img src="reports/feature_importance.png" alt="XGBoost feature importance" class="report-image"></div>
+        </div>
+      </section>
+
+      <section id="models" class="tab-panel">
+        <h2>Individual model settings and test metrics</h2>
+        <p class="section-subtitle">Compare model settings and held-out prediction performance.</p>
+        <div class="table-container">
+          <table class="data-table"><thead><tr><th>Model</th><th>Key settings</th><th>Val RMSE</th><th>Test RMSE</th><th>Test IC</th><th>Test directional accuracy</th></tr></thead><tbody id="model-tbody"><tr><td colspan="6">Loading saved metrics...</td></tr></tbody></table>
+        </div>
+        <div class="image-grid">
+          <div><h3>XGBoost IC rolling</h3><img src="reports/xgb_ic_rolling.png" alt="XGBoost IC rolling" class="report-image"></div>
+          <div><h3>LightGBM IC rolling</h3><img src="reports/lgbm_ic_rolling.png" alt="LightGBM IC rolling" class="report-image"></div>
+          <div><h3>LSTM IC rolling</h3><img src="reports/lstm_ic_rolling.png" alt="LSTM IC rolling" class="report-image"></div>
+          <div><h3>GRU IC rolling</h3><img src="reports/gru_ic_rolling.png" alt="GRU IC rolling" class="report-image"></div>
+        </div>
+        <div class="image-grid">
+          <div><h3>LSTM training curve</h3><img src="reports/lstm_training_curve.png" alt="LSTM training curve" class="report-image"></div>
+          <div><h3>GRU training curve</h3><img src="reports/gru_training_curve.png" alt="GRU training curve" class="report-image"></div>
+        </div>
+        <div class="info-box">All models are within about 0.00001 RMSE of the train-mean baseline.</div>
+      </section>
+
+      <section id="ensemble" class="tab-panel">
+        <h2>Ensemble weighting</h2>
+        <p class="section-subtitle">Validation weights combine the models while bootstrap intervals show uncertainty.</p>
+        <div class="table-container">
+          <table class="data-table"><thead><tr><th>Component</th><th>SLSQP weight</th><th>Bayesian mean</th><th>90% interval</th></tr></thead><tbody id="ensemble-weight-tbody"><tr><td colspan="4">Loading saved weights...</td></tr></tbody></table>
+        </div>
+        <div class="metrics-grid" id="ensemble-metrics"></div>
+        <div class="image-grid">
+          <div><h3>Ensemble weights</h3><img src="reports/ensemble_weights.png" alt="Ensemble weights" class="report-image"></div>
+          <div><h3>Ensemble IC rolling</h3><img src="reports/ensemble_ic_rolling.png" alt="Ensemble IC rolling" class="report-image"></div>
+        </div>
+        <div class="info-box">The Bayesian 90% intervals span 0-100%, so the ensemble weights are not pinned down.</div>
+      </section>
+
+      <section id="optimization" class="tab-panel">
+        <h2>Portfolio optimization</h2>
+        <p class="section-subtitle">Translate expected returns into constrained, risk-aware portfolio weights.</p>
+        <div class="info-box">
+          <p><strong>Main method:</strong> SLSQP, the exact solver for the convex utility.</p>
+          <p><strong>PSO comparison:</strong> 150 particles and 400 iterations; seeds 42, 7, and 123.</p>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-card"><div class="metric-label">Utility</div><div class="metric-value formula">return - 5 × risk - 0.001 × turnover</div><div class="metric-caption">Return, risk, and turnover objective</div></div>
+          <div class="metric-card"><div class="metric-label">Constraints</div><div class="metric-value">Sum to 1</div><div class="metric-caption">0-20% per stock</div></div>
+          <div class="metric-card"><div class="metric-label">Covariance</div><div class="metric-value">60-day</div><div class="metric-caption">Risk estimation lookback</div></div>
+          <div class="metric-card"><div class="metric-label">Rebalance</div><div class="metric-value">Weekly</div><div class="metric-caption">75 dates</div></div>
+          <div class="metric-card"><div class="metric-label">Cost</div><div class="metric-value">10 bps</div><div class="metric-caption">Transaction cost</div></div>
+        </div>
+        <div class="image-grid optimization-figures">
+          <div><h3>PSO convergence</h3><img src="reports/portfolio/figures/pso_convergence.png" alt="PSO convergence" class="report-image"></div>
+          <div><h3>PSO versus SLSQP gap</h3><img src="reports/portfolio/figures/pso_vs_slsqp_gap.png" alt="PSO versus SLSQP gap" class="report-image"></div>
+        </div>
+        <div class="info-box" id="pso-gap-note">Loading PSO-SLSQP comparison...</div>
+      </section>
+
+      <section id="backtest" class="tab-panel">
+        <h2>Strategy performance</h2>
+        <p class="section-subtitle">Compare net and gross results across the portfolio strategies.</p>
+        <div class="table-container">
+          <table class="data-table"><thead><tr><th>Strategy</th><th>Net Sharpe</th><th>Gross Sharpe</th><th>Return</th><th>Volatility</th><th>Max drawdown</th><th>Calmar</th><th>Turnover / rebalance</th><th>Cost</th></tr></thead><tbody id="backtest-tbody"><tr><td colspan="9">Loading saved portfolio metrics...</td></tr></tbody></table>
+        </div>
+        <h3>Cumulative return and drawdown</h3>
+        <img src="reports/portfolio/cumulative_and_drawdown.png" alt="Cumulative return and drawdown" class="report-image">
+      </section>
+
+      <section id="stats" class="tab-panel">
+        <h2>Bootstrap significance</h2>
+        <p class="section-subtitle">Block-bootstrap intervals measure the uncertainty in Sharpe differences.</p>
+        <div class="info-box"><strong>Method:</strong> B = 10,000; seed 42; block lengths 10 and 20; SLSQP+Ensemble minus benchmark.</div>
+        <div class="table-container">
+          <table class="data-table"><thead><tr><th>Block days</th><th>Benchmark</th><th>Sharpe difference</th><th>95% CI low</th><th>95% CI high</th><th>p-value</th><th>Significant</th></tr></thead><tbody id="bootstrap-tbody"><tr><td colspan="7">Loading saved bootstrap results...</td></tr></tbody></table>
+        </div>
+        <img src="reports/portfolio/figures/bootstrap_forest.png" alt="Bootstrap forest" class="report-image">
+        <div class="info-box">Highlight: only PSO+Ensemble is significant. The objective gap is about 0.03 bps, so this is likely PSO convergence/seed noise, not optimization quality.</div>
+      </section>
+
+      <section id="holdings" class="tab-panel">
+        <h2>Main strategy and holdings</h2>
+        <p class="section-subtitle">Review the main strategy's average allocation and concentration.</p>
+        <div class="info-box"><strong>Main:</strong> SLSQP+Ensemble. Comparisons: PSO+Ensemble, MinVar, and 1/N.</div>
+        <div class="metrics-grid" id="concentration-cards"></div>
+        <div class="table-container">
+          <table class="data-table"><thead><tr><th>Stock</th><th>Average weight</th></tr></thead><tbody id="holdings-stock-tbody"></tbody></table>
+        </div>
+        <h3>Average weight by sector</h3>
+        <div class="table-container">
+          <table class="data-table"><thead><tr><th>Sector</th><th>SLSQP+Ensemble</th><th>PSO+Ensemble</th><th>MinVar</th><th>1/N</th></tr></thead><tbody id="holdings-sector-tbody"></tbody></table>
+        </div>
+        <div class="metrics-grid" id="turnover-cards"></div>
+        <div class="holdings-figure-grid">
+          <div class="holdings-figure"><h3>Average weights</h3><img src="reports/portfolio/figures/weights_average.png" alt="Average weights" class="report-image"></div>
+          <div class="holdings-figure">
+            <h3>Weights over time</h3><img src="reports/portfolio/figures/weights_over_time.png" alt="Weights over time" class="report-image">
+            <h3>Turnover per rebalance</h3><img src="reports/portfolio/figures/turnover_per_rebalance.png" alt="Turnover per rebalance" class="report-image">
+          </div>
+        </div>
+      </section>
+
+      <section id="regimes" class="tab-panel">
+        <h2>Market regime definitions</h2>
+        <p class="section-subtitle">Evaluate performance under volatility and market-trend conditions.</p>
+        <div class="info-box">
+          <p><strong>Volatility regime:</strong> SPY 20-day volatility versus the expanding median.</p>
+          <p><strong>Trend regime:</strong> SPY 60-day momentum greater than zero.</p>
+        </div>
+        <div class="metrics-grid" id="regime-days"></div>
+        <div class="table-container">
+          <table class="data-table"><thead><tr><th>Split</th><th>Regime</th><th>Strategy</th><th>Days</th><th>Annual return</th><th>Annual volatility</th><th>Sharpe</th></tr></thead><tbody id="regime-tbody"><tr><td colspan="7">Loading saved regime analysis...</td></tr></tbody></table>
+        </div>
+        <img src="reports/portfolio/figures/regime_sharpe.png" alt="Regime Sharpe" class="report-image">
+      </section>
+
+      <section id="conclusion" class="tab-panel">
+        <h2>Conclusion</h2>
+        <p class="section-subtitle">A concise view of the portfolio outcome and its caveats.</p>
+        <div class="metrics-grid">
+          <div class="metric-card"><div class="metric-label">SLSQP+Ensemble net Sharpe</div><div class="metric-value" id="slsqp-sharpe">Loading</div><div class="metric-caption">Main strategy, net of transaction costs</div></div>
+          <div class="metric-card"><div class="metric-label">1/N net Sharpe</div><div class="metric-value" id="equal-sharpe">Loading</div><div class="metric-caption">Equal-weight benchmark</div></div>
+          <div class="metric-card"><div class="metric-label">Significant benchmark comparisons</div><div class="metric-value" id="significant-benchmarks">Loading</div><div class="metric-caption">Bootstrap Sharpe comparisons</div></div>
+          <div class="metric-card"><div class="metric-label">Test days</div><div class="metric-value" id="test-days">Loading</div><div class="metric-caption">Held-out evaluation period</div></div>
+        </div>
+        <div class="conclusion-grid">
+          <article class="content-card">
+            <h3>Key findings</h3>
+            <ul>
+              <li>SLSQP+Ensemble did not beat equal weight on net Sharpe.</li>
+              <li>No benchmark comparison was statistically significant.</li>
+              <li>Only the PSO+Ensemble comparison is significant in the bootstrap results.</li>
+              <li>Model prediction performance is close to the train-mean baseline.</li>
+              <li>Portfolio outcomes vary across market regimes and after transaction costs.</li>
+            </ul>
+          </article>
+          <article class="content-card">
+            <h3>Limitations</h3>
+            <ul>
+              <li>The test sample covers <span id="test-days-limit">not available</span> trading days.</li>
+              <li>Prediction quality is only a small edge over the train-mean baseline.</li>
+              <li>Portfolio results depend on risk estimates, transaction costs, and market regimes.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+      </main>
+      <div class="panel-nav" aria-label="Section navigation">
+        <button id="section-prev" class="nav-button previous-button" type="button">Previous</button>
+        <button id="section-next" class="nav-button next-button" type="button">Next</button>
+      </div>
+    </div>
+
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

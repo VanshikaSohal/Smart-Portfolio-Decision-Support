@@ -7,3 +7,5 @@ ta
 scipy
 matplotlib
 cvxpy
+streamlit
+plotly
