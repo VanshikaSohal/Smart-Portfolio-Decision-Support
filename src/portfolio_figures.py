@@ -229,7 +229,7 @@ if __name__ == "__main__":
     ax.set_yticks(range(len(benches)))
     ax.set_yticklabels(benches)
     ax.invert_yaxis()
-    ax.set_xlabel("Sharpe difference: PSO + ensemble minus benchmark (95% bootstrap interval)")
+    ax.set_xlabel("Sharpe difference: SLSQP + ensemble minus benchmark (95% bootstrap interval)")
     ax.set_title("Bootstrap confidence intervals (intervals crossing 0 are not significant)")
     ax.legend()
     save(fig, "bootstrap_forest.png")
