@@ -910,6 +910,10 @@ Cost = 0.0010 x Σ|w_new - w_old|
 
 ### Portfolio Holdings (SLSQP+Ensemble)
 
+![Average Portfolio Allocation](reports/portfolio/figures/weights_average.png)
+
+*Figure shows average weights across all 75 rebalances. Top panel: by stock (grouped by sector). Bottom panel: by sector. SLSQP+Ensemble highlighted.*
+
 **Top 10 Stocks by Average Weight**:
 
 | Rank | Stock | Avg Weight | Sector |
