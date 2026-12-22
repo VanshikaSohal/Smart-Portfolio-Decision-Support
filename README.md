@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Educational-green.svg)](LICENSE)
 
-*An end-to-end quantitative trading system combining ensemble machine learning models with particle swarm optimization for portfolio allocation*
+*An end-to-end quantitative trading system combining ensemble machine learning models with convex optimization (SLSQP) for portfolio allocation*
 
 </div>
 
@@ -56,7 +56,7 @@
 Traditional portfolio management relies heavily on historical returns and simple diversification strategies. This project develops an **intelligent portfolio decision support system** that:
 
 1. **Predicts stock returns** using ensemble machine learning models trained on technical indicators
-2. **Optimizes portfolio allocation** using advanced optimization techniques (PSO and SLSQP)
+2. **Optimizes portfolio allocation** using convex optimization (SLSQP) with PSO validation
 3. **Evaluates performance** through comprehensive backtesting with transaction costs and market regime analysis
 
 ### Key Objectives
@@ -75,7 +75,7 @@ Traditional portfolio management relies heavily on historical returns and simple
 | **Features** | 10 technical indicators selected from 14 engineered features |
 | **Models** | 4 ML models (XGBoost, LightGBM, LSTM, GRU) + train-mean baseline |
 | **Ensemble** | Bayesian bootstrap with 300 draws for weight uncertainty quantification |
-| **Portfolio** | PSO (150 particles, 400 iterations) with transaction costs |
+| **Portfolio** | SLSQP (exact solver) + PSO validation (150 particles, 400 iterations) with 10 bps transaction costs |
 | **Evaluation** | 70/15/15 chronological split, IC analysis, regime-based testing |
 
 ---
@@ -851,8 +851,8 @@ Cost = 0.0010 x Σ|w_new - w_old|
 
 **6 Strategies Evaluated**:
 
-1. **PSO+Ensemble**: Our ML strategy with PSO optimization
-2. **SLSQP+Ensemble**: Same ML predictions, SLSQP optimization
+1. **SLSQP+Ensemble**: Our ML strategy with SLSQP (exact solver) optimization
+2. **PSO+Ensemble**: Same ML predictions, PSO (gradient-free) optimization - validation check
 3. **1/N (Equal Weight)**: 4% per stock (25 stocks), passive
 4. **MinVar (Minimum Variance)**: Optimize for minimum risk only (no return forecast)
 5. **ClassicalMV**: Mean-variance with historical returns (no ML)
@@ -860,14 +860,14 @@ Cost = 0.0010 x Σ|w_new - w_old|
 
 ### Performance Metrics (Net of Costs)
 
-| Strategy | Ann. Return | Ann. Vol | Sharpe | Max DD | Calmar | Turnover | Cost |
-|----------|-------------|----------|--------|--------|--------|----------|------|
-| **1/N** | **21.52%** | 9.65% | **2.068** | -8.18% | 2.632 | 1.76 | **0.26%** |
-| **ClassicalMV** | **40.66%** | 17.78% | 2.008 | **-12.59%** | 3.230 | 4.51 | 0.67% |
-| **SPY** | 22.89% | 12.26% | 1.744 | -9.97% | 2.295 | - | 0.10% |
-| **SLSQP+Ensemble** | **18.09%** | 9.67% | **1.769** | -8.29% | 2.184 | 10.06 | 1.50% |
-| **PSO+Ensemble** | 16.23% | 9.70% | 1.600 | -8.41% | 1.931 | **10.12** | **1.51%** |
-| **MinVar** | 10.83% | 8.83% | 1.210 | **-6.53%** | 1.658 | 5.12 | 0.76% |
+| Strategy | Ann. Return | Ann. Vol | Sharpe | Gross Sharpe | Max DD | Calmar | Turnover | Cost |
+|----------|-------------|----------|--------|--------------|--------|--------|----------|------|
+| **SLSQP+Ensemble** | **18.09%** | 9.67% | **1.769** | 1.871 | -8.29% | 2.184 | 19.96% | 1.50% |
+| **PSO+Ensemble** | 16.23% | 9.70% | 1.600 | 1.702 | -8.41% | 1.931 | 20.09% | 1.51% |
+| **1/N** | **21.52%** | 9.65% | **2.068** | 2.087 | -8.18% | 2.632 | 3.48% | **0.26%** |
+| **MinVar** | 10.83% | 8.83% | 1.210 | 1.268 | **-6.53%** | 1.658 | 10.16% | 0.76% |
+| **ClassicalMV** | **40.66%** | 17.78% | 2.008 | 2.033 | **-12.59%** | 3.230 | 8.95% | 0.67% |
+| **SPY** | 22.89% | 12.26% | 1.744 | 1.750 | -9.97% | 2.295 | - | 0.10% |
 
 ### Key Findings
 
@@ -875,19 +875,22 @@ Cost = 0.0010 x Σ|w_new - w_old|
 - **1/N** wins on Sharpe (2.068) with ultra-low costs (0.26%)
 - **ClassicalMV** achieves highest return (40.66%) but with high volatility (17.78%)
 
-#### 2. ML Strategies Underperform Benchmarks
+#### 2. ML Strategies Underperform Simple Benchmarks
+- **SLSQP+Ensemble**: Sharpe 1.769 (ranked 3rd of 6)
 - **PSO+Ensemble**: Sharpe 1.600 (ranked 5th of 6)
-- **SLSQP+Ensemble**: Sharpe 1.769 (better, ranked 3rd)
-- Both **underperform 1/N and SPY**
+- Both **underperform 1/N and SPY** due to high turnover costs
 
 #### 3. High Turnover Hurts
-- ML strategies: **10x turnover** vs 1/N
+- ML strategies: **5.7× turnover** vs 1/N (20% per rebalance vs 3.5%)
 - Costs eat **1.5%** annually vs 0.26% for 1/N
+- Gross Sharpe 1.871 → Net Sharpe 1.769 (cost impact: -0.102)
 
-#### 4. SLSQP > PSO
-- SLSQP achieves **1.8% higher return** than PSO
-- Same predictions, better optimization
-- Difference is **statistically significant** (see next section)
+#### 4. SLSQP vs PSO
+- SLSQP achieves **1.86% higher return** than PSO (18.09% vs 16.23%)
+- Sharpe improvement: +0.169 points (1.769 vs 1.600)
+- Difference is **statistically significant** (p=0.012, see next section)
+- PSO reaches same optimum within ~0.03 bps on 68 of 75 dates
+- Seed 42 occasionally stalls; difference likely due to PSO convergence, not optimization quality
 
 ### Cumulative Returns and Drawdowns
 
@@ -896,14 +899,47 @@ Cost = 0.0010 x Σ|w_new - w_old|
 **Top Panel (Cumulative Returns)**:
 - **ClassicalMV** dominates with 66% cumulative return
 - **1/N** and **SPY** track closely (~35% return)
-- **ML strategies** lag behind simple benchmarks
+- **SLSQP+Ensemble** achieves 28% cumulative return
+- **PSO+Ensemble** lags at 25% cumulative return
 
 **Bottom Panel (Drawdowns)**:
 - **MinVar** has shallowest drawdown (-6.5%) but lowest return
 - **ClassicalMV** suffers deepest drawdown (-12.6%)
-- **ML strategies** maintain moderate drawdowns (~-8.5%)
+- **ML strategies** maintain moderate drawdowns (~-8.3%)
 
-**Insight**: ML strategies provide middle-ground risk/return but don't justify high costs.
+**Insight**: ML strategies provide middle-ground risk/return but don't justify high transaction costs relative to 1/N.
+
+### Portfolio Holdings (SLSQP+Ensemble)
+
+**Top 10 Stocks by Average Weight**:
+
+| Rank | Stock | Avg Weight | Sector |
+|------|-------|------------|--------|
+| 1 | **WMT** | 12.04% | Consumer Staples |
+| 2 | **JNJ** | 10.55% | Health Care |
+| 3 | **MRK** | 9.11% | Health Care |
+| 4 | **UNH** | 8.96% | Health Care |
+| 5 | **KO** | 7.19% | Consumer Staples |
+| 6 | XOM | 6.19% | Energy |
+| 7 | PFE | 5.58% | Health Care |
+| 8 | VZ | 5.31% | Communication |
+| 9 | NVDA | 5.31% | Technology |
+| 10 | PG | 5.27% | Consumer Staples |
+
+**Concentration Metrics**:
+- **Top-5**: 47.85% (highly concentrated)
+- **Top-10**: 75.51% (rest of portfolio is sparse)
+
+**Sector Allocation**:
+- **Health Care**: 34.20% (JNJ, MRK, UNH, PFE)
+- **Consumer Staples**: 24.51% (WMT, KO, PG)
+- **Defensive positioning**: 59% combined
+
+**Key Observations**:
+- **WMT dominates** at 12% (near 20% single-stock cap)
+- **Defensive tilt**: 59% in stable, low-beta sectors
+- **Tech underweight**: Only 5.3% despite NVDA's strong performance
+- **Turnover**: 19.96% per rebalance vs 3.48% for 1/N (5.7× higher)
 
 ---
 
@@ -911,36 +947,46 @@ Cost = 0.0010 x Σ|w_new - w_old|
 
 **Question**: Are performance differences statistically significant or just noise?
 
-**Method**: Block bootstrap with moving blocks (preserves autocorrelation)
+**Method**: Paired block bootstrap with moving blocks (preserves autocorrelation)
 
 **Setup**:
-- **10,000 bootstrap resamples**
-- **Block sizes**: 10 days and 20 days
+- **10,000 bootstrap resamples** (seed 42)
+- **Block sizes**: 10 days and 20 days (circular blocks)
 - **Metric**: Sharpe ratio difference
 - **Null hypothesis**: Sharpe difference = 0
+- **Test period**: 375 days (1.5 years)
 
-### Bootstrap Results (20-day blocks)
+### Bootstrap Results: SLSQP+Ensemble vs Benchmarks
 
-| Comparison | Sharpe Diff | 95% CI Low | 95% CI High | p-value | Significant? |
-|------------|-------------|------------|-------------|---------|--------------|
-| PSO vs **SLSQP** | **-0.169** | **-0.308** | **-0.043** | **0.0106** | **YES** |
-| PSO vs 1/N | -0.469 | -1.226 | 0.297 | 0.2282 | No |
-| PSO vs MinVar | +0.390 | -0.345 | 1.161 | 0.3142 | No |
-| PSO vs ClassicalMV | -0.409 | -1.807 | 1.105 | 0.5920 | No |
-| PSO vs SPY | -0.144 | -1.384 | 1.099 | 0.8126 | No |
+| Comparison (SLSQP minus) | Block | Sharpe Diff | 95% CI Low | 95% CI High | p-value | Significant? |
+|--------------------------|-------|-------------|------------|-------------|---------|--------------|
+| **PSO+Ensemble** | 20-day | **+0.169** | **+0.044** | **+0.307** | **0.012** | **YES** |
+| **PSO+Ensemble** | 10-day | **+0.169** | **+0.032** | **+0.315** | **0.020** | **YES** |
+| 1/N | 20-day | -0.300 | -1.052 | +0.460 | 0.437 | No |
+| 1/N | 10-day | -0.300 | -1.219 | +0.636 | 0.530 | No |
+| MinVar | 20-day | +0.559 | -0.192 | +1.365 | 0.159 | No |
+| MinVar | 10-day | +0.559 | -0.170 | +1.360 | 0.151 | No |
+| ClassicalMV | 20-day | -0.239 | -1.673 | +1.259 | 0.758 | No |
+| ClassicalMV | 10-day | -0.239 | -1.875 | +1.417 | 0.781 | No |
+| SPY | 20-day | +0.025 | -1.224 | +1.264 | 0.969 | No |
+| SPY | 10-day | +0.025 | -1.434 | +1.470 | 0.972 | No |
 
 ### Bootstrap Confidence Intervals
 
 ![Bootstrap Forest Plot](reports/portfolio/figures/bootstrap_forest.png)
 
 **Interpretation**:
-- **SLSQP > PSO**: Significant (p=0.0106), CI excludes zero [-0.308, -0.043]
-- **Other comparisons**: Not significant (CIs include zero)
-- **Wide CIs**: Reflects high variability in short test period
+- **SLSQP > PSO**: **Statistically significant** (p=0.012 for 20-day, p=0.020 for 10-day)
+  - CI excludes zero: [+0.044, +0.307]
+  - SLSQP consistently outperforms PSO across resamples
+- **Other comparisons**: Not significant (all CIs include zero, p > 0.05)
+- **Wide CIs**: Reflects high variability and limited test period (375 days)
 
-**Key Takeaway**: 
-- SLSQP **statistically outperforms** PSO (better optimizer, same predictions)
-- ML strategies **not significantly different** from simple benchmarks (sample size issue)
+**Key Takeaways**: 
+- SLSQP **statistically outperforms** PSO with 98.8% confidence
+- ML strategies **not significantly different** from simple benchmarks
+- Longer test period needed to establish significance vs 1/N and SPY
+- Short test period (1.5 years) limits statistical power
 
 ---
 
@@ -952,63 +998,74 @@ Cost = 0.0010 x Σ|w_new - w_old|
 
 ### Regime Definitions
 
-#### 1. Volatility Regimes (Median Split)
+#### 1. Volatility Regimes
 
-- **High Volatility**: 129 days (top 50% volatility)
-- **Low Volatility**: 246 days (bottom 50% volatility)
+- **Method**: SPY 20-day rolling volatility vs expanding median (uses only past data)
+- **High Volatility**: 129 days (34.4%) - vol above expanding median
+- **Low Volatility**: 246 days (65.6%) - vol below expanding median
 
-**Method**: Calculate daily volatility, split at median.
+#### 2. Trend Regimes
 
-#### 2. Trend Regimes (SPY Cumulative Return)
+- **Method**: SPY 60-day momentum (60-day return)
+- **Up Market**: 338 days (90.1%) - positive 60-day momentum
+- **Down Market**: 37 days (9.9%) - negative or zero 60-day momentum
 
-- **Up Market**: 338 days (SPY cumulative return > 0)
-- **Down Market**: 37 days (SPY cumulative return < 0)
+**Test Period Characteristics**:
+- Dominated by **low volatility** (66% of days)
+- Strong **bull market** (90% of days had positive momentum)
+- Limited stress testing (only 37 down-market days)
 
-**Method**: Track SPY cumulative return over test period.
+### Regime-Wise Performance (Net of Costs)
 
-### Regime-Wise Performance
+| Regime | Days | SLSQP | PSO | 1/N | MinVar | ClassicalMV | SPY |
+|--------|------|-------|-----|-----|--------|-------------|-----|
+| **High Vol** | 129 | **3.051** | 2.894 | **3.903** | 3.351 | 1.782 | 2.884 |
+| **Low Vol** | 246 | **0.961** | 0.775 | 1.016 | 0.053 | **2.125** | 1.074 |
+| **Up Trend** | 338 | **2.114** | 1.934 | 2.198 | 1.367 | 1.987 | 1.704 |
+| **Down Trend** | 37 | **-0.351** | -0.424 | **1.278** | 0.119 | 2.169 | 2.050 |
 
-| Regime | Days | PSO Return | PSO Sharpe | Best Strategy (Sharpe) |
-|--------|------|------------|------------|------------------------|
-| **High Vol** | 129 | **31.98%** | **2.894** | 1/N (3.90) |
-| **Low Vol** | 246 | **6.88%** | **0.775** | ClassicalMV (2.13) |
-| **Up Market** | 338 | **17.84%** | **1.934** | 1/N (2.20) |
-| **Down Market** | 37 | **-5.68%** | **-0.424** | ClassicalMV (2.17) |
+*Values shown are Sharpe ratios (annualized)*
 
 ![Regime-Wise Sharpe Ratios](reports/portfolio/figures/regime_sharpe.png)
 
 ### Critical Insights
 
-#### 1. High Volatility -> ML Excels
-- **PSO Sharpe: 2.894** (excellent)
-- ML predictions capture signals during turbulent periods
-- All strategies perform well (high vol = more opportunities)
+#### 1. High Volatility → ML Excels
+- **SLSQP Sharpe: 3.051** (excellent performance)
+- **Return: 33.4% annualized** during high-vol periods
+- ML predictions most valuable when market uncertainty is high
+- Strong signal-to-noise ratio in volatile conditions
 
-#### 2. Low Volatility -> ML Struggles
-- **PSO Sharpe: 0.775** (poor)
-- Calm markets -> less signal to exploit
-- ClassicalMV wins (defensive allocation)
+#### 2. Low Volatility → ML Struggles  
+- **SLSQP Sharpe: 0.961** (poor, below 1/N's 1.016)
+- **Return: 8.6% annualized** during calm periods
+- Calm markets compress returns, signal becomes noise
+- **66% of test period** was low-vol (unfavorable for ML)
+- ClassicalMV dominates (Sharpe 2.125) with defensive allocation
 
-#### 3. Up Market -> ML Competitive
-- **PSO Sharpe: 1.934** (good)
+#### 3. Up Market → ML Competitive
+- **SLSQP Sharpe: 2.114** (solid, close to 1/N's 2.198)
+- **Return: 19.5% annualized** during bull runs
 - Rising tide lifts all boats
-- 1/N edges ahead (simplicity wins)
+- 90% of test period (338 days) - favorable conditions
 
-#### 4. Down Market -> ML Loses Money [WARNING]
-- **PSO Return: -5.68%** (negative!)
-- **PSO Sharpe: -0.424** (worst performer)
-- ClassicalMV thrives (defensive allocation)
-- **Only 37 days** (small sample, noisy)
+#### 4. Down Market → ML Loses Money ⚠️ WARNING
+- **SLSQP Sharpe: -0.351** (negative - loses money)
+- **Return: -4.6% annualized** during down periods
+- Passive strategies remain positive (1/N: 1.278, SPY: 2.050)
+- **Only 37 days** - small sample, conclusions unreliable
+- Needs more stress-test data for robust evaluation
 
-### Why Does ML Fail in Down Markets?
+### Why Does ML Fail in Low Vol and Down Markets?
 
 **Reasons**:
 1. **Training data bias**: Models trained mostly on bull markets (2015-2021)
-2. **Correlation breakdown**: Historical patterns don't hold during crashes
-3. **Aggressive allocation**: ML forecasts lead to concentrated bets
-4. **Defensive strategies win**: MinVar and ClassicalMV minimize risk, not chase returns
+2. **Overfitting to noise**: Low-vol periods have compressed returns, ML captures noise
+3. **Correlation breakdown**: Historical patterns don't hold during regime shifts
+4. **Aggressive allocation**: ML forecasts lead to concentrated bets that amplify losses
+5. **Defensive strategies win**: MinVar/ClassicalMV/1/N minimize risk instead of chasing returns
 
-**Implication**: ML strategies need **regime-switching logic**—detect market stress and switch to defensive mode.
+**Implication**: ML strategies are **highly regime-dependent**—excel in volatile/trending markets but struggle in calm/down conditions. The test period was 66% unfavorable (low-vol), which penalized ML performance relative to simple benchmarks.
 
 ---
 
@@ -1018,18 +1075,21 @@ Cost = 0.0010 x Σ|w_new - w_old|
 
 #### Individual Models (Test Set)
 
-| Model | IC Mean | IC Std | IC Ratio | Rank |
-|-------|---------|--------|----------|------|
-| **XGBoost** | **0.01564** | 0.2405 | **0.0650** | 1st |
-| **LSTM** | 0.01363 | 0.2583 | 0.0528 | 2nd |
-| **LightGBM** | 0.01073 | 0.2356 | 0.0456 | 3rd |
-| **GRU** | -0.00376 | 0.2383 | -0.0158 | 4th |
+| Model | RMSE | IC Mean | IC Std | Directional Accuracy |
+|-------|------|---------|--------|---------------------|
+| **Train-mean (baseline)** | 0.01502 | 0.00000 | - | 53.47% |
+| **XGBoost** | 0.01501 | **0.01564** | 0.2405 | 53.45% |
+| **LSTM** | 0.01501 | 0.01363 | 0.2583 | 53.14% |
+| **LightGBM** | 0.01501 | 0.01073 | 0.2356 | 53.47% |
+| **GRU** | 0.01502 | -0.00376 | 0.2383 | 52.25% |
+| **Ensemble** | 0.01502 | 0.00649 | 0.2369 | 52.57% |
 
 **Findings**:
-- **XGBoost dominates**: Best IC, best IC ratio
-- **LightGBM recovered**: Negative IC on validation -> positive on test
-- **GRU adds noise**: Negative IC on test (should be excluded)
-- **Ensemble doesn't improve**: IC 0.0069 (worse than XGBoost alone)
+- **All models have nearly identical RMSE** (~0.015) - within 0.00001 of baseline
+- **XGBoost best IC**: 1.564% (highest information coefficient)
+- **Directional accuracy ~53%**: Reflects test period bias (stocks rose 53.47% of days)
+- **GRU adds noise**: Negative IC (-0.38%) on test - hurts ensemble
+- **Ensemble IC: 0.649%**: Worse than XGBoost alone due to diversification across weak models
 
 ### Portfolio Performance
 

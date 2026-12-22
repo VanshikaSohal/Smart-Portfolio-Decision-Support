@@ -12,8 +12,14 @@ PRED = ROOT / "data" / "predictions"
 def load_prices():
     """Close prices, dates x tickers (includes SPY). Why Close: the target
     in the project is the next-day return computed from Close."""
-    raw = pd.read_csv(RAW, header=[0, 1], index_col=0, parse_dates=True)
-    return raw["Close"].sort_index()
+    raw = pd.read_csv(RAW, header=[0, 1], index_col=0)
+    raw.index = pd.to_datetime(raw.index, errors="coerce")
+    raw = raw[raw.index.notna()]          # drop the extra 'Date' row, if any
+
+    # Keep only Close, whichever header row holds the price names
+    level = 0 if "Close" in raw.columns.get_level_values(0) else 1
+    close = raw.xs("Close", axis=1, level=level)
+    return close.astype(float).sort_index()
 
 
 def load_forecasts(split="test"):

@@ -7,9 +7,9 @@ from portfolio_data import load_prices
 
 OUT = Path(__file__).resolve().parent.parent / "reports" / "portfolio"
 ANN = 252
-FOCUS = "PSO+Ensemble"
-BENCH = ["1/N", "MinVar", "ClassicalMV", "SPY", "SLSQP+Ensemble"]
-B = 5000
+FOCUS = "SLSQP+Ensemble"
+BENCH = ["1/N", "MinVar", "ClassicalMV", "SPY", "PSO+Ensemble"]
+B = 10000
 BLOCKS = (10, 20)
 SEED = 42
 
