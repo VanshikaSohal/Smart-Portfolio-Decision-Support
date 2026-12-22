@@ -37,10 +37,11 @@
   - [PSO Configuration](#pso-particle-swarm-optimization)
   - [SLSQP Portfolio Optimization](#slsqp-portfolio-optimization)
 - [Backtesting](#backtesting)
+- [Key Results and Findings](#key-results-and-findings)
 - [Strategy Comparison](#strategy-comparison)
+- [Portfolio Holdings](#portfolio-holdings-slsqpensemble)
 - [Statistical Significance Analysis](#statistical-significance-analysis)
 - [Market Regime Analysis](#market-regime-analysis)
-- [Key Results and Findings](#key-results-and-findings)
 - [Project Structure](#project-structure)
 - [Installation and Execution](#installation-and-execution)
 - [Technologies Used](#technologies-used)
@@ -846,6 +847,67 @@ Cost = 0.0010 x Σ|w_new - w_old|
 
 ---
 
+## Key Results and Findings
+
+### Model Performance
+
+#### Individual Models (Test Set)
+
+| Model | RMSE | IC Mean | IC Std | Directional Accuracy |
+|-------|------|---------|--------|---------------------|
+| **Train-mean (baseline)** | 0.01502 | 0.00000 | - | 53.47% |
+| **XGBoost** | 0.01501 | **0.01564** | 0.2405 | 53.45% |
+| **LSTM** | 0.01501 | 0.01363 | 0.2583 | 53.14% |
+| **LightGBM** | 0.01501 | 0.01073 | 0.2356 | 53.47% |
+| **GRU** | 0.01502 | -0.00376 | 0.2383 | 52.25% |
+| **Ensemble** | 0.01502 | 0.00649 | 0.2369 | 52.57% |
+
+**Findings**:
+- **All models have nearly identical RMSE** (~0.015) - within 0.00001 of baseline
+- **XGBoost best IC**: 1.564% (highest information coefficient)
+- **Directional accuracy ~53%**: Reflects test period bias (stocks rose 53.47% of days)
+- **GRU adds noise**: Negative IC (-0.38%) on test - hurts ensemble
+- **Ensemble IC: 0.649%**: Worse than XGBoost alone due to diversification across weak models
+
+### Portfolio Performance
+
+#### Strategy Rankings (by Sharpe Ratio)
+
+| Rank | Strategy | Sharpe | Comment |
+|------|----------|--------|---------|
+| 1 | **1/N** | 2.068 | Simple wins |
+| 2 | **ClassicalMV** | 2.008 | High return, high risk |
+| 3 | **SLSQP+Ensemble** | 1.769 | Best ML strategy |
+| 4 | **SPY** | 1.744 | Benchmark |
+| 5 | **PSO+Ensemble** | 1.600 | ML underperforms |
+| 6 | **MinVar** | 1.210 | Low risk, low return |
+
+**Key Insights**:
+
+1. **Simple strategies win**: 1/N achieves best Sharpe with 10x lower costs
+2. **ML adds complexity without benefit**: Can't justify 1.5% annual costs
+3. **SLSQP > PSO**: Statistically significant (p=0.0106)
+4. **Regime dependence**: ML excels in high vol, fails in low vol/down markets
+
+### Statistical Validation
+
+- [x] **SLSQP vs PSO**: Significant difference (p=0.0106)
+- [ ] **ML vs Benchmarks**: Not significant (p>0.20)
+- [!] **Short test period**: Only 1.5 years limits statistical power
+
+### Ensemble Weights
+
+| Component | SLSQP | Bayesian | Comment |
+|-----------|-------|----------|---------|
+| XGBoost | 80.1% | 39.2% | Dominates validation |
+| LightGBM | 0.0% | 5.1% | Negative val IC |
+| LSTM | 0.0% | 9.0% | Moderate signal |
+| GRU | 9.2% | 22.7% | Positive val IC |
+| Train Mean | 10.7% | 24.0% | Regularization |
+
+**Key Finding**: Wide Bayesian intervals [0%, 100%] show high regime uncertainty—no model always wins.
+
+---
 ## Strategy Comparison
 
 **6 Strategies Evaluated**:
@@ -1052,7 +1114,7 @@ Cost = 0.0010 x Σ|w_new - w_old|
 - Rising tide lifts all boats
 - 90% of test period (338 days) - favorable conditions
 
-#### 4. Down Market → ML Loses Money ⚠️ WARNING
+#### 4. Down Market - ML Loses Money (WARNING)
 - **SLSQP Sharpe: -0.351** (negative - loses money)
 - **Return: -4.6% annualized** during down periods
 - Passive strategies remain positive (1/N: 1.278, SPY: 2.050)
@@ -1072,67 +1134,6 @@ Cost = 0.0010 x Σ|w_new - w_old|
 
 ---
 
-## Key Results and Findings
-
-### Model Performance
-
-#### Individual Models (Test Set)
-
-| Model | RMSE | IC Mean | IC Std | Directional Accuracy |
-|-------|------|---------|--------|---------------------|
-| **Train-mean (baseline)** | 0.01502 | 0.00000 | - | 53.47% |
-| **XGBoost** | 0.01501 | **0.01564** | 0.2405 | 53.45% |
-| **LSTM** | 0.01501 | 0.01363 | 0.2583 | 53.14% |
-| **LightGBM** | 0.01501 | 0.01073 | 0.2356 | 53.47% |
-| **GRU** | 0.01502 | -0.00376 | 0.2383 | 52.25% |
-| **Ensemble** | 0.01502 | 0.00649 | 0.2369 | 52.57% |
-
-**Findings**:
-- **All models have nearly identical RMSE** (~0.015) - within 0.00001 of baseline
-- **XGBoost best IC**: 1.564% (highest information coefficient)
-- **Directional accuracy ~53%**: Reflects test period bias (stocks rose 53.47% of days)
-- **GRU adds noise**: Negative IC (-0.38%) on test - hurts ensemble
-- **Ensemble IC: 0.649%**: Worse than XGBoost alone due to diversification across weak models
-
-### Portfolio Performance
-
-#### Strategy Rankings (by Sharpe Ratio)
-
-| Rank | Strategy | Sharpe | Comment |
-|------|----------|--------|---------|
-| 1 | **1/N** | 2.068 | Simple wins |
-| 2 | **ClassicalMV** | 2.008 | High return, high risk |
-| 3 | **SLSQP+Ensemble** | 1.769 | Best ML strategy |
-| 4 | **SPY** | 1.744 | Benchmark |
-| 5 | **PSO+Ensemble** | 1.600 | ML underperforms |
-| 6 | **MinVar** | 1.210 | Low risk, low return |
-
-**Key Insights**:
-
-1. **Simple strategies win**: 1/N achieves best Sharpe with 10x lower costs
-2. **ML adds complexity without benefit**: Can't justify 1.5% annual costs
-3. **SLSQP > PSO**: Statistically significant (p=0.0106)
-4. **Regime dependence**: ML excels in high vol, fails in low vol/down markets
-
-### Statistical Validation
-
-- [x] **SLSQP vs PSO**: Significant difference (p=0.0106)
-- [ ] **ML vs Benchmarks**: Not significant (p>0.20)
-- [!] **Short test period**: Only 1.5 years limits statistical power
-
-### Ensemble Weights
-
-| Component | SLSQP | Bayesian | Comment |
-|-----------|-------|----------|---------|
-| XGBoost | 80.1% | 39.2% | Dominates validation |
-| LightGBM | 0.0% | 5.1% | Negative val IC |
-| LSTM | 0.0% | 9.0% | Moderate signal |
-| GRU | 9.2% | 22.7% | Positive val IC |
-| Train Mean | 10.7% | 24.0% | Regularization |
-
-**Key Finding**: Wide Bayesian intervals [0%, 100%] show high regime uncertainty—no model always wins.
-
----
 
 ##  Project Structure
 ```
@@ -1199,7 +1200,7 @@ Smart-Portfolio-Decision-Support/
 │   │   ├── ensemble_weights.png              # SLSQP vs Bayesian weights
 │   │   └── ensemble_ic_rolling.png           # Ensemble IC over time
 │   │
-│   ├── 📋 Feature Analysis
+│   ├── Feature Analysis
 │   │   ├── selected_features.json            # 10 final features
 │   │   ├── feature_correlation_heatmap.png   # Feature correlation matrix
 │   │   └── feature_importance.png            # Aggregated importance
@@ -1227,7 +1228,7 @@ Smart-Portfolio-Decision-Support/
 │           ├── per_stock_stats.png           # Individual stock statistics
 │           └── correlation_heatmap.png       # Stock return correlations
 │
-├── 📄 Documentation
+├──  Documentation
 │   ├── README.md                             # This file
 │   ├── ALL_RESULTS_SUMMARY.md                # Comprehensive results
 │   ├── HANDOFF_QA.md                         # Technical Q&A
